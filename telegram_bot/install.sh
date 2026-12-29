@@ -429,9 +429,6 @@ services:
     build: .
     container_name: vkteams_export_bot
     restart: unless-stopped
-    dns:
-      - 8.8.8.8
-      - 8.8.4.4
     env_file:
       - .env
     volumes:
@@ -457,9 +454,6 @@ services:
     container_name: vkteams_stats
     restart: unless-stopped
     command: ["python", "stats_server.py"]
-    dns:
-      - 8.8.8.8
-      - 8.8.4.4
     env_file:
       - .env
     ports:

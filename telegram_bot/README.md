@@ -61,6 +61,43 @@ python bot.py
 4. Скопируйте токен
 5. Вставьте при запуске `install.sh` (или в файл `.env`)
 
+## Корпоративный VK Teams
+
+В `telegram_bot/.env` замените строку с адресом API, например:
+
+```dotenv
+VKTEAMS_API_BASE=https://teams.example.org
+```
+
+Для адреса без пути бот использует `/api/v139`. Если у сервера другой префикс
+или версия, укажите полный адрес RAPI, например
+`https://api.example.org/teams/api/v140/rapi`. От этого пути бот вычислит
+адреса авторизации (`wim/auth`), запуска сессии (`wim/aim`) и файлов (`files`).
+Без настройки используется облачный VK Teams.
+
+Если сервисы разнесены по разным доменам, укажите нужные исключения:
+
+```dotenv
+VKTEAMS_WEB_ORIGIN=https://web.example.org
+VKTEAMS_AUTH_BASE=https://login.example.org/api/v140/wim/auth
+VKTEAMS_FILES_BASE=https://files.example.org/api/v140/files
+```
+
+`VKTEAMS_WEB_ORIGIN` задаёт Origin и Referer веб-клиента. Адрес авторизации
+указывайте до `/wim/auth` включительно. Уточните адреса у администратора.
+Нужны совместимый API и вход по коду из почты. Вход только через SSO не поддерживается.
+Проверьте доступ к серверу и внутреннему DNS из сети бота.
+
+После обновления кода выполните из `telegram_bot`:
+
+```bash
+docker compose up -d --build --force-recreate bot
+```
+
+При последующих изменениях `.env` достаточно `docker compose up -d --force-recreate bot`.
+При запуске без Docker перезапустите процесс. Переменные окружения процесса
+имеют приоритет над `.env`. После смены сервера выполните `/auth` заново.
+
 ## Использование бота
 
 1. Откройте бота в Telegram

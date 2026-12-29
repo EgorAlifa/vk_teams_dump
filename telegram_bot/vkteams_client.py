@@ -5,7 +5,6 @@ VK Teams API Client
 
 import asyncio
 import aiohttp
-from aiohttp.resolver import AsyncResolver
 import random
 import time
 import logging
@@ -19,6 +18,11 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+WEB_HEADERS = {
+    "Origin": config.VKTEAMS_WEB_ORIGIN,
+    "Referer": config.VKTEAMS_WEB_ORIGIN + "/",
+}
 
 
 # =========================
@@ -47,7 +51,7 @@ class VKTeamsClient:
     def __init__(self, session: VKTeamsSession):
         self.session = session
         # Используем rapi вместо wim - проверено что работает
-        self.api_base = "https://u.myteam.vmailru.net/api/v139/rapi"
+        self.api_base = config.VKTEAMS_API_BASE
 
     @classmethod
     def _get_http_session(cls) -> aiohttp.ClientSession:
@@ -55,7 +59,6 @@ class VKTeamsClient:
         if cls._http_session is None or cls._http_session.closed:
             # Оптимизированные настройки коннектора
             connector = aiohttp.TCPConnector(
-                resolver=AsyncResolver(nameservers=["8.8.8.8", "8.8.4.4"]),
                 limit=10,  # Макс соединений
                 limit_per_host=5,  # Макс на хост
                 ttl_dns_cache=300,  # DNS кеш 5 мин
@@ -94,8 +97,7 @@ class VKTeamsClient:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "x-teams-aimsid": self.session.aimsid,
-            "Origin": "https://myteam.mail.ru",
-            "Referer": "https://myteam.mail.ru/",
+            **WEB_HEADERS,
         }
 
         last_error = None
@@ -291,8 +293,7 @@ class VKTeamsClient:
 
         headers = {
             "Accept": "application/json",
-            "Origin": "https://myteam.mail.ru",
-            "Referer": "https://myteam.mail.ru/",
+            **WEB_HEADERS,
             "x-teams-aimsid": self.session.aimsid,
         }
 
@@ -582,14 +583,13 @@ class VKTeamsClient:
 
         # VK Teams avatar API - correct endpoint with aimsid in URL
         avatar_urls = [
-            f"https://ub.myteam.vmailru.net/api/v139/files/avatar/get?targetSn={sn}&aimsid={self.session.aimsid}&size={px}&r={r}",
-            f"https://u.myteam.vmailru.net/api/v139/files/avatar/get?targetSn={sn}&aimsid={self.session.aimsid}&size={px}&r={r}",
+            f"{base}/avatar/get?targetSn={sn}&aimsid={self.session.aimsid}&size={px}&r={r}"
+            for base in config.VKTEAMS_AVATAR_BASES
         ]
 
         headers = {
             "Accept": "image/*,*/*",
-            "Origin": "https://myteam.mail.ru",
-            "Referer": "https://myteam.mail.ru/",
+            **WEB_HEADERS,
             "x-teams-aimsid": self.session.aimsid,
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         }
@@ -665,10 +665,9 @@ class VKTeamsClient:
 
     async def get_file_dlink(self, file_id: str) -> str | None:
         """Get download URL (dlink) for a file via files/info API"""
-        url = f"https://u.myteam.vmailru.net/api/v139/files/info/{file_id}/?aimsid={self.session.aimsid}"
+        url = f"{config.VKTEAMS_FILES_BASE}/info/{file_id}/?aimsid={self.session.aimsid}"
         headers = {
-            "Origin": "https://myteam.mail.ru",
-            "Referer": "https://myteam.mail.ru/",
+            **WEB_HEADERS,
             "x-teams-aimsid": self.session.aimsid,
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         }
@@ -687,8 +686,7 @@ class VKTeamsClient:
         max_size: reject files larger than this (default 50 MB)
         """
         headers = {
-            "Origin": "https://myteam.mail.ru",
-            "Referer": "https://myteam.mail.ru/",
+            **WEB_HEADERS,
             "x-teams-aimsid": self.session.aimsid,
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
         }
@@ -775,7 +773,7 @@ class VKTeamsAuth:
     CLIENT_VERSION = "VKTeams Web"
 
     def __init__(self, api_base: str = None):
-        self.api_base = api_base or "https://u.myteam.vmailru.net/api/v139/wim/auth"
+        self.api_base = (api_base or config.VKTEAMS_AUTH_BASE).rstrip("/")
 
     async def send_code(self, email: str) -> dict:
         """Отправить код на email"""
@@ -800,8 +798,7 @@ class VKTeamsAuth:
                 headers={
                     "Accept": "application/json",
                     "Content-Type": "application/x-www-form-urlencoded",
-                    "Origin": "https://myteam.mail.ru",
-                    "Referer": "https://myteam.mail.ru/",
+                    **WEB_HEADERS,
                 },
                 data="pwd=1"
             ) as response:
@@ -847,8 +844,7 @@ class VKTeamsAuth:
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Accept": "application/json",
-                    "Origin": "https://myteam.mail.ru",
-                    "Referer": "https://myteam.mail.ru/",
+                    **WEB_HEADERS,
                 },
                 data=f"pwd={code}"
             ) as response:
@@ -946,8 +942,7 @@ class VKTeamsAuth:
                 headers={
                     "Content-Type": "text/plain;charset=UTF-8",
                     "Accept": "application/json",
-                    "Origin": "https://myteam.mail.ru",
-                    "Referer": "https://myteam.mail.ru/",
+                    **WEB_HEADERS,
                 },
             ) as response:
                 logger.debug(f"Response status: {response.status}")
