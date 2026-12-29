@@ -9,3 +9,9 @@ venv
 .DS_Store
 data/
 *.db
+.env.*
+tests/
+exports/
+vkteams_*.html
+vkteams_*.json
+vkteams_*.zip

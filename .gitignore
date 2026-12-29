@@ -33,3 +33,15 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Local configuration and generated launchers
+.env.*
+!.env.example
+/telegram_bot/run.sh
+
+# Chat exports
+/index.html
+vkteams_*.html
+vkteams_*.json
+vkteams_*.zip
+exports/

@@ -407,11 +407,14 @@ echo ""
 read -p "Лимит выгрузки файлов за раз в GB [2]: " EXPORT_SIZE_GB
 EXPORT_SIZE_GB=${EXPORT_SIZE_GB:-2}
 
-# Сохраняем в .env
-sed -i '/^MAX_DISK_GB=/d' .env 2>/dev/null || true
-sed -i '/^MAX_EXPORT_GB=/d' .env 2>/dev/null || true
-echo "MAX_DISK_GB=$DISK_EXPORT_GB" >> .env
-echo "MAX_EXPORT_GB=$EXPORT_SIZE_GB" >> .env
+# Обновляем только рассчитанные лимиты в .env.
+"$VENV_PYTHON" - "$DISK_EXPORT_GB" "$EXPORT_SIZE_GB" "$BOT_CPU" "$BOT_RAM_MB" <<'PY'
+import sys
+from dotenv import set_key
+
+for key, value in zip(("MAX_DISK_GB", "MAX_EXPORT_GB", "BOT_CPU", "BOT_RAM_MB"), sys.argv[1:]):
+    set_key(".env", key, value, quote_mode="never")
+PY
 
 echo ""
 echo -e "${GREEN}Лимиты файлов:${NC}"
@@ -419,61 +422,6 @@ echo -e "  Диск для экспортов: ${DISK_EXPORT_GB} GB"
 echo -e "  Лимит выгрузки:     ${EXPORT_SIZE_GB} GB"
 echo ""
 
-# Обновляем docker-compose.yml
-echo -e "${YELLOW}Обновляю docker-compose.yml с лимитами...${NC}"
-cat > docker-compose.yml << COMPOSE_EOF
-version: '3.8'
-
-services:
-  bot:
-    build: .
-    container_name: vkteams_export_bot
-    restart: unless-stopped
-    env_file:
-      - .env
-    volumes:
-      - ./data:/app/data
-      - vkteams_exports:/tmp/vkteams_exports
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-    deploy:
-      resources:
-        limits:
-          cpus: '${BOT_CPU}'
-          memory: ${BOT_RAM_MB}M
-        reservations:
-          cpus: '0.25'
-          memory: 256M
-
-  # Lightweight stats dashboard (optional)
-  stats:
-    build: .
-    container_name: vkteams_stats
-    restart: unless-stopped
-    command: ["python", "stats_server.py"]
-    env_file:
-      - .env
-    ports:
-      - "8080:8080"
-    volumes:
-      - ./data:/app/data
-      - vkteams_exports:/tmp/vkteams_exports
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 64M
-    depends_on:
-      - bot
-
-volumes:
-  vkteams_exports:
-COMPOSE_EOF
-
-echo -e "${GREEN}✓ docker-compose.yml обновлён${NC}"
 
 #############################################
 # Создание скрипта запуска
@@ -534,7 +482,8 @@ if command -v docker &> /dev/null && docker info &> /dev/null 2>&1; then
         echo -e "  ${YELLOW}docker compose up -d${NC}               — запустить"
         echo -e "  ${YELLOW}docker compose restart${NC}             — перезапустить"
         echo ""
-        echo -e "Дашборд статистики: ${YELLOW}http://localhost:8080${NC}"
+        STATS_PORT=$("$VENV_PYTHON" -c 'from dotenv import dotenv_values; print(dotenv_values(".env").get("STATS_PORT") or 8080)')
+        echo -e "Дашборд статистики: ${YELLOW}http://localhost:${STATS_PORT}${NC}"
         echo ""
 
         # Показываем логи
